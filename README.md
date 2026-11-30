@@ -5,7 +5,7 @@ Minimal spaced-repetition tracker for the LeetCode 75 plan. Next.js 14 (App Rout
 ## Deploy to Vercel
 1. Create a Postgres DB (Vercel Storage → Neon, or Supabase, or any Postgres).
 2. Push this folder to a Git repo and import it in Vercel.
-3. Add env vars: `DATABASE_URL` (connection string). Optional: `APP_PASSWORD` to lock the app behind a password (browser prompt, any username).
+3. Add env vars: `DATABASE_URL` (connection string) and `NEXTAUTH_SECRET` (`openssl rand -base64 32`). Optional: `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET` and `AUTH_GITHUB_ID`/`AUTH_GITHUB_SECRET` to enable those sign-in buttons (see `.env.example` for callback URLs).
 4. Deploy. On the first request the app creates its tables and imports your 75 problems and 9 logged attempts automatically.
 
 ## Run locally
@@ -14,6 +14,12 @@ npm install
 cp .env.example .env.local   # fill in DATABASE_URL
 npm run dev
 ```
+
+## Accounts
+- Sign in with Google, GitHub, or create an account with name + email + password (hashed with scrypt). Sessions are signed JWT cookies (NextAuth).
+- Every user has their own progress: status / solved tag, first-solved date, notes, attempts and settings are stored per user (`user_problems`, `reviews.user_id`, `user_settings`). The 75-problem catalog is shared.
+- Upgrading an existing single-user install: the **first account created** inherits the existing progress, attempts and settings.
+- Signing in with Google/GitHub using an email that already has an account links to it. If that account was made with a password and never verified, the password is removed (the provider proved ownership of the email; the password may have been set by someone else).
 
 ## How it works
 - DB stores only raw data (problems, attempts, settings). All schedule numbers are computed on the fly, so changing a setting re-schedules everything instantly.

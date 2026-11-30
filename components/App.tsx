@@ -1,4 +1,5 @@
 "use client";
+import { signOut } from "next-auth/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { computeAll, DEFAULT_SETTINGS, sanitizeSettings, stats, todayIso } from "@/lib/srs";
 import type { AppData, Problem, Review, Settings } from "@/lib/types";
@@ -12,7 +13,13 @@ import ProblemDrawer from "./ProblemDrawer";
 type Tab = "today" | "problems" | "history" | "settings";
 const TABS: [Tab, string][] = [["today", "Today"], ["problems", "Problems"], ["history", "History"], ["settings", "Settings"]];
 
-export default function App() {
+export interface SessionUser {
+  name: string | null;
+  email: string | null;
+  image: string | null;
+}
+
+export default function App({ user }: { user: SessionUser }) {
   const [data, setData] = useState<AppData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("today");
@@ -91,6 +98,11 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <div className="user">
+          {user.image && <img src={user.image} alt="" referrerPolicy="no-referrer" />}
+          <span className="muted" title={user.email ?? undefined}>{user.name || user.email}</span>
+          <button className="btn ghost small" onClick={() => signOut({ callbackUrl: "/login" })}>Sign out</button>
+        </div>
       </header>
 
       {error && <div className="err">{error}</div>}
@@ -116,6 +128,7 @@ export default function App() {
 
       {open && data && (
         <ProblemDrawer
+          key={open.lcId}
           row={open}
           reviews={data.reviews.filter((r) => r.lcId === open.lcId)}
           today={today}

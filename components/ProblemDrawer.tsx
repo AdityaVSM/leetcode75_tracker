@@ -27,10 +27,21 @@ export default function ProblemDrawer({ row, reviews, today, onClose, onUpdate, 
   const [busy, setBusy] = useState(false);
   const run = (fn: () => Promise<void>) => fn().catch(() => {});
 
+  const minutes = time.trim() === "" ? null : Number(time);
+  const timeInvalid = minutes !== null && !(Number.isFinite(minutes) && minutes >= 0 && minutes <= 1440);
+  const dateInvalid = !date || date > today;
+
   const submit = async () => {
+    if (busy || timeInvalid || dateInvalid) return;
     setBusy(true);
-    await run(() => onAddReview({ lcId: row.lcId, reviewDate: date, rating, timeMin: time ? parseInt(time) : null, independent: solo, takeaway: takeaway || null }));
-    setTakeaway(""); setTime(""); setBusy(false);
+    try {
+      await onAddReview({ lcId: row.lcId, reviewDate: date, rating, timeMin: minutes === null ? null : Math.round(minutes), independent: solo, takeaway: takeaway.trim() || null });
+      setTakeaway(""); setTime(""); // only clear the form once it's actually saved
+    } catch {
+      // error banner is shown by App; keep the inputs so nothing is lost
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -81,14 +92,14 @@ export default function ProblemDrawer({ row, reviews, today, onClose, onUpdate, 
             {RATINGS.map((r) => <button key={r} className={rating === r ? "on" : ""} onClick={() => setRating(r)}>{r}</button>)}
           </div>
           <div className="grid g2">
-            <div className="field"><label>Date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
-            <div className="field"><label>Time (min)</label><input type="number" min={0} value={time} onChange={(e) => setTime(e.target.value)} /></div>
+            <div className="field"><label>Date</label><input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} />{date > today && <div className="hint" style={{ color: "var(--bad)" }}>Can&apos;t be in the future</div>}</div>
+            <div className="field"><label>Time (min)</label><input type="number" min={0} max={1440} step={1} value={time} onChange={(e) => setTime(e.target.value)} />{timeInvalid && <div className="hint" style={{ color: "var(--bad)" }}>0–1440 minutes</div>}</div>
           </div>
           <label className="row small" style={{ marginBottom: 10 }}>
             <input type="checkbox" checked={solo} onChange={(e) => setSolo(e.target.checked)} /> Solved independently
           </label>
-          <div className="field"><label>Mistake / takeaway</label><input type="text" value={takeaway} onChange={(e) => setTakeaway(e.target.value)} /></div>
-          <button className="btn primary" disabled={busy || !date} onClick={submit}>{busy ? "Saving…" : "Save attempt"}</button>
+          <div className="field"><label>Mistake / takeaway</label><input type="text" maxLength={2000} value={takeaway} onChange={(e) => setTakeaway(e.target.value)} /></div>
+          <button className="btn primary" disabled={busy || dateInvalid || timeInvalid} onClick={submit}>{busy ? "Saving…" : "Save attempt"}</button>
         </div>
 
         {reviews.length > 0 && (

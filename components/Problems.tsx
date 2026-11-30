@@ -48,7 +48,7 @@ export default function Problems({ rows, onOpen }: { rows: Row[]; onOpen: (id: n
                 <td className="muted">{r.seq}</td>
                 <td><span className={`dot ${r.difficulty}`} />{r.title}</td>
                 <td className="muted">{r.topic}</td>
-                <td>{r.status}</td>
+                <td>{r.status === "Solved" || r.status === "Mastered" ? <span className="badge solved">✓ {r.status}</span> : r.status}</td>
                 <td>{fmtDate(r.nextReview)}</td>
                 <td>{pct(r.retention)}</td>
                 <td><span className={badgeClass(r.priority)}>{r.priority}</span></td>

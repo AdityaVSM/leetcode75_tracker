@@ -1,20 +1,18 @@
+import { getToken } from "next-auth/jwt";
 import { NextResponse, type NextRequest } from "next/server";
 
-/** Optional HTTP Basic auth. Set APP_PASSWORD in Vercel env vars to lock the app (any username). */
-export function middleware(req: NextRequest) {
-  const pw = process.env.APP_PASSWORD;
-  if (!pw) return NextResponse.next();
-  const header = req.headers.get("authorization");
-  if (header?.startsWith("Basic ")) {
-    try {
-      const [, pass] = atob(header.slice(6)).split(/:(.*)/s);
-      if (pass === pw) return NextResponse.next();
-    } catch {}
+/** Everything except the login page and auth endpoints requires a signed-in user. */
+export async function middleware(req: NextRequest) {
+  if (!process.env.NEXTAUTH_SECRET) {
+    // Without it, sessions can't be verified and every sign-in silently bounces back to /login.
+    return new NextResponse("Server misconfigured: NEXTAUTH_SECRET is not set (see .env.example).", { status: 500 });
   }
-  return new NextResponse("Authentication required", {
-    status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="LeetCode 75 Tracker"' },
-  });
+  const token = await getToken({ req });
+  if (token?.uid) return NextResponse.next();
+  if (req.nextUrl.pathname.startsWith("/api/")) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+  const url = new URL("/login", req.url);
+  if (req.nextUrl.pathname !== "/") url.searchParams.set("callbackUrl", req.nextUrl.pathname + req.nextUrl.search);
+  return NextResponse.redirect(url);
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
+export const config = { matcher: ["/((?!login|api/auth|api/register|_next/static|_next/image|favicon.ico).*)"] };
