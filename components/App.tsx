@@ -9,6 +9,7 @@ import Problems from "./Problems";
 import History from "./History";
 import SettingsPanel from "./SettingsPanel";
 import ProblemDrawer from "./ProblemDrawer";
+import ProgressHeader from "./ProgressHeader";
 
 type Tab = "today" | "problems" | "history" | "settings";
 const TABS: [Tab, string][] = [["today", "Today"], ["problems", "Problems"], ["history", "History"], ["settings", "Settings"]];
@@ -83,6 +84,13 @@ export default function App({ user }: { user: SessionUser }) {
       setDraft(null);
     });
 
+  const restart = () =>
+    guard(async () => {
+      await api("/api/progress", "DELETE");
+      setOpenId(null);
+      await load();
+    });
+
   const open = rows.find((r) => r.lcId === openId) ?? null;
 
   return (
@@ -105,6 +113,7 @@ export default function App({ user }: { user: SessionUser }) {
         </div>
       </header>
 
+      {data && <ProgressHeader st={st} onRestart={restart} />}
       {error && <div className="err">{error}</div>}
       {!data && !error && <div className="center">Loading…</div>}
 

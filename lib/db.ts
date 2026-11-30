@@ -296,3 +296,20 @@ export async function addReview(userId: number, r: Omit<Review, "id">): Promise<
 export async function deleteReview(userId: number, id: number): Promise<void> {
   await pool().query("DELETE FROM reviews WHERE id = $1 AND user_id = $2", [id, userId]);
 }
+
+/** Wipes this user's progress (statuses, notes, attempts). Settings are kept. */
+export async function resetProgress(userId: number): Promise<{ problems: number; reviews: number }> {
+  const client = await pool().connect();
+  try {
+    await client.query("BEGIN");
+    const r = await client.query("DELETE FROM reviews WHERE user_id = $1", [userId]);
+    const p = await client.query("DELETE FROM user_problems WHERE user_id = $1", [userId]);
+    await client.query("COMMIT");
+    return { problems: p.rowCount ?? 0, reviews: r.rowCount ?? 0 };
+  } catch (e) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}
