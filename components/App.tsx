@@ -119,7 +119,7 @@ export default function App({ user }: { user: SessionUser }) {
 
       {data && (
         <>
-          {tab === "today" && <Today rows={rows} st={st} settings={settings} onOpen={setOpenId} />}
+          {tab === "today" && <Today rows={rows} st={st} settings={settings} today={today} onOpen={setOpenId} />}
           {tab === "problems" && <Problems rows={rows} onOpen={setOpenId} />}
           {tab === "history" && <History reviews={data.reviews} problems={data.problems} onDelete={deleteReview} onOpen={setOpenId} />}
           {tab === "settings" && (
@@ -141,6 +141,7 @@ export default function App({ user }: { user: SessionUser }) {
           row={open}
           reviews={data.reviews.filter((r) => r.lcId === open.lcId)}
           today={today}
+          target={settings.desiredRetention}
           onClose={() => setOpenId(null)}
           onUpdate={(patch) => updateProblem(open.lcId, patch)}
           onAddReview={addReview}

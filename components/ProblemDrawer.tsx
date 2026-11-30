@@ -1,21 +1,23 @@
 "use client";
 import { useState } from "react";
-import type { Row } from "@/lib/srs";
+import { problemCurve, type Row } from "@/lib/srs";
 import { RATINGS, STATUSES, type Rating, type Review } from "@/lib/types";
 import { fmtDate, pct, rel } from "./format";
 import { badgeClass } from "./Today";
+import RetentionChart from "./RetentionChart";
 
 interface Props {
   row: Row;
   reviews: Review[];
   today: string;
+  target: number;
   onClose: () => void;
   onUpdate: (patch: Record<string, unknown>) => Promise<void>;
   onAddReview: (r: Omit<Review, "id">) => Promise<void>;
   onDeleteReview: (id: number) => Promise<void>;
 }
 
-export default function ProblemDrawer({ row, reviews, today, onClose, onUpdate, onAddReview, onDeleteReview }: Props) {
+export default function ProblemDrawer({ row, reviews, today, target, onClose, onUpdate, onAddReview, onDeleteReview }: Props) {
   const [notes, setNotes] = useState(row.notes ?? "");
   const [pattern, setPattern] = useState(row.pattern ?? "");
   const [solution, setSolution] = useState(row.solutionUrl ?? "");
@@ -25,6 +27,7 @@ export default function ProblemDrawer({ row, reviews, today, onClose, onUpdate, 
   const [solo, setSolo] = useState(true);
   const [takeaway, setTakeaway] = useState("");
   const [busy, setBusy] = useState(false);
+  const curve = problemCurve(row, today);
   const run = (fn: () => Promise<void>) => fn().catch(() => {});
 
   const minutes = time.trim() === "" ? null : Number(time);
@@ -65,6 +68,21 @@ export default function ProblemDrawer({ row, reviews, today, onClose, onUpdate, 
           <div><b>{pct(row.retention)}</b><span>Retention now</span></div>
           <div><b>{row.stability ? `${row.stability.toFixed(1)}d` : "—"}</b><span>Stability · {row.reviewCount} attempts</span></div>
         </div>
+
+        {curve.length > 0 && (
+          <div className="card" style={{ marginBottom: 12, padding: "10px 12px" }}>
+            <RetentionChart
+              points={curve.map((p) => ({ date: p.date, value: p.retention, detail: `${p.day} day${p.day === 1 ? "" : "s"} after last review` }))}
+              target={target}
+              markers={[
+                ...(row.lastReview !== today ? [{ date: today, label: "today" }] : []),
+                { date: row.nextReview!, label: "next review" },
+              ]}
+              ariaLabel={`Retention for ${row.title}: ${pct(row.retention)} now, next review ${fmtDate(row.nextReview)}.`}
+            />
+            <div className="muted small">Predicted recall since your last attempt ({fmtDate(row.lastReview)}), from this problem&apos;s stability of {row.stability!.toFixed(1)} days.</div>
+          </div>
+        )}
 
         <div className="grid g2">
           <div className="field">

@@ -1,35 +1,18 @@
 "use client";
-import { retentionAt, type Row, type Stats } from "@/lib/srs";
+import { useMemo } from "react";
+import { forecast, type Row, type Stats } from "@/lib/srs";
 import type { Settings } from "@/lib/types";
 import { fmtDate, pct, rel } from "./format";
+import RetentionChart from "./RetentionChart";
 
 export function badgeClass(p: string) {
   return p === "OVERDUE" ? "badge OVERDUE" : p === "DUE TODAY" ? "badge DUE" : p === "Upcoming" ? "badge Upcoming" : p === "On track" ? "badge ok" : "badge";
 }
 
-function Curve({ stability }: { stability: number }) {
-  const days = [0, 1, 3, 7, 14, 30, 60, 90];
-  const W = 420, H = 130, pad = 22;
-  const x = (i: number) => pad + (i / (days.length - 1)) * (W - pad * 2);
-  const y = (v: number) => H - pad - v * (H - pad * 2);
-  const pts = days.map((d, i) => [x(i), y(retentionAt(d, stability))] as const);
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Forgetting curve">
-      {[0, 0.5, 1].map((v) => (
-        <line key={v} x1={pad} x2={W - pad} y1={y(v)} y2={y(v)} stroke="var(--line)" />
-      ))}
-      <polyline fill="none" stroke="var(--accent)" strokeWidth="2" points={pts.map((p) => p.join(",")).join(" ")} />
-      {pts.map(([px, py], i) => (
-        <g key={i}>
-          <circle cx={px} cy={py} r="3" fill="var(--accent)" />
-          <text x={px} y={H - 6} textAnchor="middle" fontSize="10" fill="var(--muted)">{days[i]}d</text>
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-export default function Today({ rows, st, settings, onOpen }: { rows: Row[]; st: Stats; settings: Settings; onOpen: (id: number) => void }) {
+export default function Today({ rows, st, settings, today, onOpen }: { rows: Row[]; st: Stats; settings: Settings; today: string; onOpen: (id: number) => void }) {
+  const fc = useMemo(() => forecast(rows, today, 30), [rows, today]);
+  const fcPoints = fc.filter((p) => p.avgRetention !== null).map((p) => ({ date: p.date, value: p.avgRetention!, detail: `${p.dueBy} review${p.dueBy === 1 ? "" : "s"} due by then` }));
+  const belowTarget = fc.find((p) => p.avgRetention !== null && p.avgRetention < settings.desiredRetention);
   const queue = rows
     .filter((r) => ["OVERDUE", "DUE TODAY", "Upcoming"].includes(r.priority))
     .sort((a, b) => (a.daysUntil ?? 0) - (b.daysUntil ?? 0));
@@ -77,10 +60,27 @@ export default function Today({ rows, st, settings, onOpen }: { rows: Row[]; st:
           </div>
         </div>
         <div>
-          <h2>Forgetting curve</h2>
+          <h2>Memory forecast</h2>
           <div className="card">
-            <Curve stability={settings.initialStability} />
-            <div className="muted small">Retention vs. days since review at the initial stability ({settings.initialStability}d). Estimates are FSRS-inspired, not official FSRS.</div>
+            {fcPoints.length ? (
+              <>
+                <RetentionChart
+                  points={fcPoints}
+                  target={settings.desiredRetention}
+                  ariaLabel={`Average retention across ${st.scheduled} problems over the next 30 days if you stop reviewing: ${pct(fcPoints[0].value)} today, ${pct(fcPoints[fcPoints.length - 1].value)} in 30 days.`}
+                />
+                <div className="muted small">
+                  Average predicted recall across your {st.scheduled} solved problems if you stop reviewing, from each problem&apos;s own attempts.{" "}
+                  {belowTarget
+                    ? belowTarget.day === 0
+                      ? `Already below your ${pct(settings.desiredRetention)} target — clear the review queue to bring it back up.`
+                      : `Drops below your ${pct(settings.desiredRetention)} target ${rel(belowTarget.day)} (${fmtDate(belowTarget.date)}).`
+                    : `Stays above your ${pct(settings.desiredRetention)} target for the next 30 days.`}
+                </div>
+              </>
+            ) : (
+              <div className="muted">Log a solve to see how your memory of it fades over time.</div>
+            )}
           </div>
         </div>
       </div>

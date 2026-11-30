@@ -172,3 +172,33 @@ export function sanitizeSettings(input: Partial<Settings>): Settings {
     maxExponent: Math.round(num(input.maxExponent, d.maxExponent, 1, 20)),
   };
 }
+
+export interface ForecastPoint {
+  date: string;
+  day: number; // days from today
+  avgRetention: number | null; // mean predicted recall across scheduled problems, assuming no further reviews
+  dueBy: number; // problems whose next review falls on or before this date
+}
+
+/** Projects average retention over the next `days` days from each problem's real stability and last review. */
+export function forecast(rows: Row[], today: string, days = 30): ForecastPoint[] {
+  const tracked = rows.filter((r) => r.lastReview && r.stability);
+  return Array.from({ length: days + 1 }, (_, d) => {
+    const date = addDays(today, d);
+    const vals = tracked.map((r) => retentionAt(daysBetween(r.lastReview!, date), r.stability!));
+    return {
+      date,
+      day: d,
+      avgRetention: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null,
+      dueBy: tracked.filter((r) => r.nextReview! <= date).length,
+    };
+  });
+}
+
+/** One problem's curve from its last review to a bit past its next review. */
+export function problemCurve(r: Row, today: string): { date: string; day: number; retention: number }[] {
+  if (!r.lastReview || !r.stability || !r.nextReview) return [];
+  const span = Math.max(daysBetween(r.lastReview, r.nextReview) * 1.5, daysBetween(r.lastReview, today) + 3, 7);
+  const n = Math.min(Math.ceil(span), 400);
+  return Array.from({ length: n + 1 }, (_, d) => ({ date: addDays(r.lastReview!, d), day: d, retention: retentionAt(d, r.stability!) }));
+}
